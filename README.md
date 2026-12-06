@@ -6,11 +6,15 @@ Which training data is worth buying? MIRA finds the class a model struggles with
 
 **Model Improvement and Resource Acquisition** · Built for ETHGlobal Agentic Markets · Powered by Tachi Signet
 
-[Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase) · [Screenshots](#screenshots)
+[Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
+
+![MIRA landing page with a preview of the Tachi Signet purchase workflow](docs/screenshots/01-mira-landing.png)
 
 ## The problem with buying more data
 
 Imagine a factory using a camera to inspect metal parts. Its classifier catches common surface defects but misses hairline cracks. A vendor offers a thousand more inspection images. How many actually contain the cracks the model misses? Will training on them help without making the model worse at spotting other defects?
+
+![Visual inspection of a machined part with a rare crack highlighted](docs/screenshots/02-factory-inspection.png)
 
 MIRA makes that purchase decision measurable. The buyer sets a budget, a target recall, a minimum improvement, and a tolerance for any drop in overall accuracy. MIRA compares a candidate trained with the offered samples against the baseline on held-out data. A passing result lets the buyer review the evidence and authorize payment.
 
@@ -23,6 +27,8 @@ The runnable experiment uses handwritten digits as a small, reproducible stand-i
 | Did the candidate meet the buyer’s target on the acceptance split? | 88.46% recall on eights against an 80% target |
 | How many eights did the original model recognize on a separate final test? | 5 of 26 (19.23%) |
 | How many did it recognize after training with the pack? | 24 of the same 26 (92.31%) |
+
+![Held-out comparison of digit-eight predictions before and after retraining](docs/screenshots/04-benchmark-results.png)
 
 The landing page displays this saved benchmark. Each workspace order generates its own evaluation and records its own payment evidence. Atlas Data and Signal Labs are project-operated sellers with separate keys and sample pools. [Benchmark record](web/benchmark-example.json) · [Digits dataset](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html)
 
@@ -45,6 +51,8 @@ flowchart TD
 ```
 
 Training data and evaluation stay on the application backend. Tachi records the provider’s request and the buyer’s payment. The order connects the two through signed quote terms and the dataset digest.
+
+![MIRA architecture from model diagnosis and offer evaluation to Tachi Signet settlement](docs/screenshots/03-purchase-architecture.png)
 
 ### How MIRA uses Tachi
 
@@ -79,28 +87,21 @@ The defaults work without an environment file or an OpenAI key. To change the lo
 ## Walk through a purchase
 
 1. In **Overview**, choose **Connect TAURUS** and approve the connection in your Signet extension. The connected account becomes the buyer when you create a new order.
-2. Choose **New order → Analyze classifier**. Under **Providers**, choose **Evaluate offer** and review the held-out model results.
-3. Open **Signet wallets and funding** and choose **Check spendable balances**. The buyer needs the quoted price plus a 1-sat fee in Tachi VTXOs. The selected seller needs at least 2 sats to open a request. Copy the seller’s Tachi key to fund it via **Send → Tachi** in TAURUS. [Tachi funding guide](https://docs.tachibtc.com/vtxo-quickstart/)
-4. Choose **Open request**, then **Check confirmation**. Once the provider’s request is confirmed, choose **Pay with TAURUS** and approve the amount and fee in the extension. [Tachi payment requests](https://docs.tachibtc.com/vault/payment-requests/)
-5. Choose **Check confirmation** again to unlock **Download training pack**. Open **Transactions** for the TAURUS buyer key and the request and payment links in TachiScan.
+2. Choose **New order → Analyze classifier**. Under **Providers**, compare the signed offers.
+
+   ![Signed Atlas Data and Signal Labs offers with sample counts and prices in sats](docs/screenshots/05-provider-offers.png)
+
+3. Choose **Evaluate offer** and review the held-out model results.
+
+   ![Workspace model metrics and results for a training pack evaluation](docs/screenshots/06-model-evaluation.png)
+
+4. Open **Signet wallets and funding** and choose **Check spendable balances**. The buyer needs the quoted price plus a 1-sat fee in Tachi VTXOs. The selected seller needs at least 2 sats to open a request. Copy the seller’s Tachi key to fund it via **Send → Tachi** in TAURUS. [Tachi funding guide](https://docs.tachibtc.com/vtxo-quickstart/)
+5. Choose **Open request**, then **Check confirmation**. Once the provider’s request is confirmed, choose **Pay with TAURUS** and approve the amount and fee in the extension. [Tachi payment requests](https://docs.tachibtc.com/vault/payment-requests/)
+6. Choose **Check confirmation** again to unlock **Download training pack**. Open **Transactions** for the TAURUS buyer key and the request and payment links in TachiScan.
 
 If a broadcast response is lost, reopen the same order and check confirmation. MIRA journals the signed bytes before sending. **Resend signed transaction** submits those same bytes with the same hash.
 
-## Screenshots
-
 The walkthrough covers the factory inspection problem, the model evaluation, and a simulated TAURUS approval and settlement. [Download the 2:30 walkthrough](docs/media/MIRA-Tachi-Walkthrough-720p-Simran.mp4)
-
-| MIRA landing page | Factory inspection scenario |
-| --- | --- |
-| ![MIRA landing page with a preview of the Tachi Signet purchase workflow](docs/screenshots/01-mira-landing.png) | ![Visual inspection of a machined part with a rare crack highlighted](docs/screenshots/02-factory-inspection.png) |
-
-| Purchase architecture | Benchmark results |
-| --- | --- |
-| ![MIRA architecture from model diagnosis and offer evaluation to Tachi Signet settlement](docs/screenshots/03-purchase-architecture.png) | ![Held-out comparison of digit-eight predictions before and after retraining](docs/screenshots/04-benchmark-results.png) |
-
-| Provider offers | Model evaluation |
-| --- | --- |
-| ![Signed Atlas Data and Signal Labs offers with sample counts and prices in sats](docs/screenshots/05-provider-offers.png) | ![Workspace model metrics and results for a training pack evaluation](docs/screenshots/06-model-evaluation.png) |
 
 ## Development and verification
 
