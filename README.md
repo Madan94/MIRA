@@ -8,6 +8,8 @@ Which training data is worth buying? MIRA finds the class a model struggles with
 
 **Model Improvement and Resource Acquisition** · Built for ETHGlobal Agentic Markets · Powered by Tachi Signet
 
+**[Live Demo](https://mira-agentic-markets.vercel.app/)** · **[Demo Video](https://drive.google.com/file/d/1Bv4Bwv3LYWd5UdTE-R2LfBvx2NF6tYIj/view?usp=sharing)**
+
 [Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
 
 ![MIRA cover illustrating diagnosis, discovery, purchase, retraining, evaluation, and settlement on Tachi](docs/media/mira-cover.png)
