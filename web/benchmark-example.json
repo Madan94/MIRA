@@ -1,0 +1,50 @@
+{
+  "digit": 8,
+  "diagnosisAccuracy": 9048,
+  "diagnosisDigit": {
+    "digit": 8,
+    "support": 27,
+    "correct": 6,
+    "recall": 2222
+  },
+  "finalTest": {
+    "baseline": {
+      "digit": 8,
+      "support": 26,
+      "correct": 5,
+      "recall": 1923
+    },
+    "candidate": {
+      "digit": 8,
+      "support": 26,
+      "correct": 24,
+      "recall": 9231
+    }
+  },
+  "acceptance": {
+    "target": 8000,
+    "measured": 8846
+  },
+  "quotes": [
+    {
+      "name": "Atlas Data",
+      "provider": "atlas",
+      "price": 36,
+      "targetCount": 12,
+      "sampleCount": 18
+    },
+    {
+      "name": "Signal Labs",
+      "provider": "signal",
+      "price": 64,
+      "targetCount": 20,
+      "sampleCount": 20
+    }
+  ],
+  "selected": "signal",
+  "funds": {
+    "budget": 100,
+    "paid": 64,
+    "returned": 36
+  }
+}
