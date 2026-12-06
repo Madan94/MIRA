@@ -11,6 +11,10 @@ export const roles = ['owner', 'agent', 'atlas', 'signal', 'evaluator'] as const
 const accountFile = join(stateDir, 'signet', 'accounts.json');
 type Secrets = Record<Role, string>;
 
+export function signetReceivingAddress(publicKey: Uint8Array) {
+  return bech32m.encode('tb', [1, ...bech32m.toWords(publicKey)]);
+}
+
 export function generateSecrets() {
   return Object.fromEntries(roles.map(role => [role, Buffer.from(schnorr.utils.randomSecretKey()).toString('hex')])) as Secrets;
 }
@@ -37,7 +41,7 @@ export function keyring(secrets: Secrets) {
     const pubKey = Buffer.from(publicKey).toString('hex');
     return [role, {
       pubKey, address: evmAddressFromPubKey(publicKey) as Address,
-      bitcoinAddress: bech32m.encode('tb', [1, ...bech32m.toWords(publicKey)]),
+      bitcoinAddress: signetReceivingAddress(publicKey),
       sign: (message: Uint8Array) => schnorr.sign(message, privateKey),
       verify: (signature: Uint8Array, message: Uint8Array) => schnorr.verify(signature, message, publicKey),
     }];

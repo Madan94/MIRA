@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import benchmark from './benchmark-example.json';
 import { BenchmarkExample } from './landing.tsx';
@@ -9,7 +9,6 @@ export function BenchmarkDemo() {
   const offer = quotes.find(quote => quote.provider === selected)!;
   const [target, setTarget] = useState(acceptance.target / 100);
   const passes = acceptance.measured >= target * 100;
-  useEffect(() => { document.title = 'Benchmark demo · MIRA'; }, []);
 
   return <div className="landing workspace" id="top">
     <PageHeader label="Benchmark navigation" action={<a className="button button-primary" href="/workspace">Open workspace <ArrowUpRight size={17} /></a>}>

@@ -10,7 +10,7 @@ const host = '127.0.0.1';
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a local MIRA_PORT between 1024 and 65535.');
 const dist = join(root, 'dist');
 if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error('Run pnpm build first.');
-const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const validHosts = new Set([`${host}:${port}`, `localhost:${port}`]);
 const server = createServer(handler);
 const vite = dev ? await (await import('vite')).createServer({
@@ -26,12 +26,12 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-async function body(request: IncomingMessage) {
+async function body(request: IncomingMessage, limit: number) {
   const chunks: Buffer[] = [];
   let length = 0;
   for await (const chunk of request) {
     length += chunk.length;
-    if (length > 4096) throw new Error('Run settings exceed the supported size.');
+    if (length > limit) throw new Error('Checkout request exceeds the supported size.');
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -43,7 +43,8 @@ async function api(request: IncomingMessage, response: ServerResponse, path: str
     if (!request.headers['content-type']?.startsWith('application/json')) return json(response, 415, { error: 'Send JSON checkout settings.' });
   }
   let input;
-  try { input = request.method === 'POST' ? await body(request) : undefined; }
+  const limit = /^\/api\/runs\/[\da-f-]{36}\/pay$/.test(path) ? 65_536 : 4096;
+  try { input = request.method === 'POST' ? await body(request, limit) : undefined; }
   catch { return json(response, 400, { error: 'Invalid checkout settings.' }); }
   const result = await dispatchCheckout(request.method ?? '', path, input);
   if (result.filename) response.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
@@ -63,7 +64,7 @@ async function handler(request: IncomingMessage, response: ServerResponse) {
     if (vite) return vite.middlewares(request, response);
     if (request.method !== 'GET' && request.method !== 'HEAD') return json(response, 405, { error: 'Unsupported method.' });
     const relative = ['/', '/workspace', '/workspace/', '/demo', '/demo/'].includes(path) ? '/index.html' : path;
-    if (!/^\/(?:assets\/[\w.-]+|mira-hero\.webp|favicon\.svg|index\.html)$/.test(relative)) return json(response, 404, { error: 'Page not found.' });
+    if (!/^\/(?:assets\/[\w.-]+|mira-hero\.webp|mira-logo\.png|favicon\.svg|index\.html)$/.test(relative)) return json(response, 404, { error: 'Page not found.' });
     const pathOnDisk = join(dist, relative);
     if (!existsSync(pathOnDisk)) return json(response, 404, { error: 'Asset not found.' });
     response.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");

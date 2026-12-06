@@ -76,10 +76,9 @@ export function ConnectWallet() {
   }
 
   return <section className="panel checkout-panel wallet-connection" aria-label="Connect wallet">
-    <div><h2>{account ? 'Xverse connected' : 'Bitcoin wallet'}</h2>
+    <div><h2>{account ? 'Xverse connected' : 'Xverse Bitcoin balance'}</h2>
       <p>{account ? 'Bitcoin Signet' : 'Connect Xverse to view your Bitcoin Signet address and balance. You can evaluate offers without a wallet.'}</p>
       {account && <p><Code value={account.address} /> {account.balance !== undefined && <span> · {account.balance} confirmed sats</span>}</p>}
-      <p>Training-pack payments use the dedicated Tachi wallets under Signet wallets and funding.</p>
       {message && <p role="status">{message} {missing && <a className="text-link" href="https://www.xverse.app/download" target="_blank" rel="noreferrer">Get Xverse ↗</a>}</p>}
     </div>
     <button type="button" className="button button-outline compact" disabled={busy} onClick={() => void (account ? disconnect() : connect())}><Wallet size={17} />{busy ? 'Waiting for Xverse…' : account ? 'Disconnect wallet' : 'Connect wallet'}</button>

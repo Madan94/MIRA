@@ -2,7 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Sandbox } from '@vercel/sandbox';
 
 const cookieName = '__Host-mira-visitor';
-const order = /^runs\/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}(?:\/(?:evaluate|request|pay|check|dataset))?$/;
+const order = /^runs\/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}(?:\/(?:evaluate|request|pay-terms|pay|check|dataset))?$/;
+const funding = /^signet\/accounts(?:\/[a-f\d]{64})?$/i;
 
 export function visitorDirectory(token) {
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return undefined;
@@ -17,7 +18,8 @@ export default async function handler(req, res) {
   if (method === 'POST' && (req.headers.origin !== 'https://' + req.headers.host || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? ''))) {
     return res.status(403).json({ error: 'Submit this action from the MIRA workspace.' });
   }
-  if (method === 'POST' && Buffer.byteLength(JSON.stringify(req.body ?? {})) > 4096) return res.status(413).json({ error: 'Request is too large.' });
+  const limit = typeof path === 'string' && order.test(path) && path.endsWith('/pay') ? 65_536 : 4096;
+  if (method === 'POST' && Buffer.byteLength(JSON.stringify(req.body ?? {})) > limit) return res.status(413).json({ error: 'Request is too large.' });
   const token = (req.headers.cookie ?? '').split(';').map(item => item.trim()).find(item => item.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
   const directory = visitorDirectory(token);
   if (path === 'session' && method === 'POST') {
@@ -26,7 +28,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ready: true });
   }
   if (!directory) return res.status(401).json({ error: 'Open the workspace to start a browser session.' });
-  if (typeof path !== 'string' || !['GET', 'POST'].includes(method) || !(path === 'runs' || path === 'signet/accounts' || order.test(path))) {
+  if (typeof path !== 'string' || !['GET', 'POST'].includes(method) || !(path === 'runs' || funding.test(path) || order.test(path))) {
     return res.status(404).json({ error: 'Endpoint not found.' });
   }
   try {

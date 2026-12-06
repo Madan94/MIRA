@@ -1,10 +1,11 @@
 import { buildTachiTxPaymentRequest, buildTachiTxPaymentRequestPay, encodeTachiTx, getAccountNonce, getTachiTx, signTachiTx, summarizeTachiTxValue, tachiTxHash } from '@tachibtc/taurus-vault-core';
 import { join } from 'node:path';
-import type { Evidence, Quote, Run } from '../shared/types.ts';
+import type { Evidence, Quote, Run, TaurusPaymentTerms } from '../shared/types.ts';
 import { readSignetKeys } from './keys.ts';
 import { addEvidence } from './procurement.ts';
 import { signetClient, signetExplorer, signetRpc } from './signet-chain.ts';
 import { readJson, saveRun, stateDir, writeJson } from './storage.ts';
+import { verifyTaurusPayment } from './taurus-payment.ts';
 
 const feeSats = 1;
 const hex32 = /^[\da-f]{64}$/i;
@@ -101,7 +102,8 @@ export async function refreshPayment(run: Run, quote: Quote) {
     saveRun(run);
     return run;
   }
-  if (!paymentTx || request.paid_tx?.toLowerCase() !== paymentTx.hash || request.payer?.toLowerCase() !== accounts.owner.pubKey
+  if (!paymentTx || request.paid_tx?.toLowerCase() !== paymentTx.hash
+    || request.payer?.toLowerCase() !== (run.native.buyerPublicKey ?? accounts.owner.pubKey)
     || request.paid_amount !== quote.price) throw new Error('The on-chain payment does not match this buyer and order.');
   run.native.paymentHash = paymentTx.hash;
   run.funds.spent = quote.price;
@@ -131,17 +133,47 @@ function rejectTransaction(run: Run, quote: Quote, action: Action, transaction: 
   evidence(run, quote, action, transaction.hash, status, message);
 }
 
-export async function submitPayment(run: Run, quote: Quote, action: Action, authorization: unknown) {
+function approvedRequest(run: Run, authorization: unknown) {
+  const requestId = run.native?.requestId;
+  if (!requestId || authorization !== requestId) throw new Error('The approved payment request has changed. Review it again.');
+  return requestId;
+}
+
+function walletTerms(requestId: string, quote: Quote): TaurusPaymentTerms {
+  return { op: 'pay', requestId, to: quote.providerId, amountSats: String(quote.price), feeSats: String(feeSats) };
+}
+
+export async function taurusPaymentTerms(run: Run, quote: Quote, authorization: unknown) {
+  if (!run.native?.buyerPublicKey || !run.evaluation?.accepted) throw new Error('Choose a passing offer on a TAURUS order first.');
+  const requestId = approvedRequest(run, authorization);
+  await refreshPayment(run, quote);
+  if (run.native.requestStatus !== 'open' || run.native.requestId !== requestId) {
+    throw new Error('Check the status of the provider’s Signet payment request.');
+  }
+  const existing = readJson<SignedTransaction>(journalPath(run, 'pay'));
+  if (existing && existing.status !== 'failed') throw new Error('This payment is already signed. Check its Signet confirmation.');
+  const spendable = await nativeVtxos(signetClient(), run.native.buyerPublicKey);
+  const total = spendable.reduce((sum, coin) => sum + BigInt(coin.amount), 0n);
+  if (total < BigInt(quote.price + feeSats)) {
+    throw new Error(`TAURUS has ${total} spendable sats. This purchase requires ${quote.price + feeSats} sats including the fee.`);
+  }
+  return walletTerms(requestId, quote);
+}
+
+export async function submitPayment(run: Run, quote: Quote, action: Action, authorization: unknown, signedHex?: unknown) {
   if (!run.native || !run.evaluation?.accepted) throw new Error('Evaluate a passing offer first.');
   if (run.status === 'completed' || run.status === 'failed') return run;
   if (action === 'request' && authorization !== quote.hash) throw new Error('The approved offer has changed. Review it again.');
-  if (action === 'pay' && (!run.native.requestId || authorization !== run.native.requestId)) {
-    throw new Error('The approved payment request has changed. Review it again.');
-  }
+  const requestId = action === 'pay' ? approvedRequest(run, authorization) : undefined;
+  const walletBuyer = action === 'pay' ? run.native.buyerPublicKey : undefined;
+  if (signedHex !== undefined && !walletBuyer) throw new Error('This action does not accept a TAURUS signature.');
+  const walletSignature = typeof signedHex === 'string' ? signedHex.toLowerCase() : signedHex;
   const client = signetClient();
   await refreshPayment(run, quote);
   if (run.native.requestStatus === 'closed' || (action === 'request' && run.native.requestStatus === 'open')) return run;
-  if (action === 'pay' && run.native.requestStatus !== 'open') throw new Error('The provider request is awaiting Signet confirmation.');
+  if (action === 'pay' && (run.native.requestStatus !== 'open' || run.native.requestId !== requestId)) {
+    throw new Error('The provider request is awaiting Signet confirmation.');
+  }
 
   const { accounts } = readSignetKeys(false);
   const signer = action === 'request' ? accounts[quote.provider] : accounts.owner;
@@ -149,7 +181,17 @@ export async function submitPayment(run: Run, quote: Quote, action: Action, auth
   const existing = readJson<SignedTransaction>(path);
   let transaction = existing?.status === 'failed' ? undefined : existing;
   const retry = Boolean(transaction);
+  if (transaction && walletSignature !== undefined && transaction.bytes !== walletSignature) {
+    throw new Error('An earlier signed payment is pending. Check its Signet confirmation.');
+  }
   if (transaction?.status === 'broadcast' && (await getTachiTx(transaction.hash, rpcOptions)).found) return run;
+  if (!transaction && walletBuyer) {
+    if (typeof walletSignature !== 'string') throw new Error('Approve this purchase in the connected TAURUS wallet.');
+    if (existing?.bytes === walletSignature) throw new Error('The earlier payment failed. Approve a new payment in TAURUS.');
+    const spendable = await nativeVtxos(client, walletBuyer);
+    transaction = verifyTaurusPayment(walletSignature, walletBuyer, walletTerms(requestId!, quote), spendable);
+    writeJson(path, transaction);
+  }
   if (!transaction) {
     if (action === 'request' && quote.expiresAt <= Date.now() / 1000) throw new Error('This signed quote expired. Analyze a new order.');
     const publicKey = Buffer.from(signer.pubKey, 'hex');
@@ -163,7 +205,7 @@ export async function submitPayment(run: Run, quote: Quote, action: Action, auth
     const recipient = Buffer.from(accounts[quote.provider].pubKey, 'hex');
     const draft = action === 'request'
       ? buildTachiTxPaymentRequest({ ...terms, expiryHeight: BigInt(network.latest_block_height + 200), memo: memo(run, quote) })
-      : buildTachiTxPaymentRequestPay({ ...terms, to: recipient, requestId: Buffer.from(run.native.requestId!, 'hex') });
+      : buildTachiTxPaymentRequestPay({ ...terms, to: recipient, requestId: Buffer.from(requestId!, 'hex') });
     const summary = summarizeTachiTxValue(draft, inputs.reduce((total, input) => total + input.valueSats, 0n));
     const payment = summary.payments[0];
     if (summary.burnedSats !== 0n || summary.feeSats !== BigInt(feeSats)

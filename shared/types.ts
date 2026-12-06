@@ -14,6 +14,14 @@ export interface Policy {
 
 export const defaultPolicy: Policy = { budget: 100, targetRecall: 8000, minimumGain: 1500, accuracyTolerance: 200, imbalanceDigit: 8, seed: 42 };
 
+export interface TaurusPaymentTerms {
+  op: 'pay';
+  requestId: string;
+  to: string;
+  amountSats: string;
+  feeSats: string;
+}
+
 export interface Metrics {
   accuracy: number;
   count: number;
@@ -90,6 +98,7 @@ export interface Run {
   selected?: ProviderKey;
   selection?: { type: 'llm' | 'rule-based'; summary: string };
   native?: {
+    buyerPublicKey?: string;
     requestId?: string;
     requestStatus?: 'pending' | 'open' | 'closed';
     paymentHash?: string;

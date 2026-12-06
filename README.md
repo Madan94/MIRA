@@ -6,7 +6,7 @@ Which training data is worth buying? MIRA finds the class a model struggles with
 
 **Model Improvement and Resource Acquisition** · Built for ETHGlobal Agentic Markets · Powered by Tachi Signet
 
-[Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
+[Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase) · [Screenshots](#screenshots)
 
 ## The problem with buying more data
 
@@ -39,7 +39,7 @@ flowchart TD
     G -->|"No"| REVIEW["Review another offer"]
     G -->|"Yes"| APPROVE["Buyer reviews result and opens request"]
     APPROVE -->|"Provider signs"| REQ["Tachi Signet · payment request"]
-    REQ -->|"Buyer approves and signs payment"| PAID["Native Signet settlement"]
+    REQ -->|"Buyer signs in TAURUS"| PAID["Native Signet settlement"]
     PAID -->|"Verify payer, amount and transaction hash"| API
     API -->|"After confirmation and digest check"| DOWNLOAD["Download training pack"]
 ```
@@ -51,9 +51,10 @@ Training data and evaluation stay on the application backend. Tachi records the 
 | Component | Role in a purchase |
 | --- | --- |
 | [Signet SDK and RPC](server/signet-chain.ts) | Checks the network and queries spendable virtual transaction outputs (VTXOs). The backend uses the official Signet RPC. |
-| [Local signing identities](server/keys.ts) | Keeps buyer and seller keys on the backend. Each seller signs the terms of its offer. |
-| [Native checkout](server/native-payment.ts) | Uses Taurus Vault Core to build, sign, and encode the provider’s request and the buyer’s payment. The request memo binds the order ID and quote hash. |
-| [Confirmation and delivery](server/checkout.ts) | Checks the settled request against the expected buyer, payment hash, and amount. The download endpoint verifies that the file matches the agreed digest. |
+| [Provider identities](server/keys.ts) | Each seller signs its offer and opens its Signet payment request. MIRA also has a dedicated test buyer for orders created without TAURUS. |
+| [TAURUS wallet](web/taurus.tsx) | Connects the Signet account and asks the extension to sign the quoted payment. |
+| [Native checkout](server/native-payment.ts) | Binds the order and quote in the request memo. Verifies and broadcasts the signed TAURUS payment using Taurus Vault Core. |
+| [Confirmation and delivery](server/checkout.ts) | Checks the settled request against the order’s buyer, payment hash, and amount. The download endpoint verifies that the file matches the agreed digest. |
 
 The repository also includes a [Solidity escrow](contracts/Mira.sol) and a [local EVM test harness](tests/procurement.test.ts) for reservation, payout, and refund experiments. The workspace purchase above settles directly in native Signet sats and requires no contract deployment.
 
@@ -77,13 +78,29 @@ The defaults work without an environment file or an OpenAI key. To change the lo
 
 ## Walk through a purchase
 
-1. In **Overview**, choose **New order → Analyze classifier**. Inspect the weakest class and the buyer’s policy.
-2. Under **Providers**, choose **Evaluate offer**. Review target-class recall, improvement over baseline, and the overall accuracy change. If the pack misses a requirement, evaluate another offer.
-3. Open **Signet wallets and funding** and choose **Check spendable balances**. Fund the buyer with the quoted price plus the 1-sat payment fee. The selected seller needs at least 2 sats to open a request and cover its 1-sat fee. Bitcoin Signet funds must be onboarded as Tachi VTXOs before checkout can spend them. [Tachi funding guide](https://docs.tachibtc.com/vtxo-quickstart/)
-4. Choose **Open request**, then **Check confirmation**. Once the provider’s request is confirmed, review the amount and choose **Pay**. [Tachi payment requests](https://docs.tachibtc.com/vault/payment-requests/)
-5. Choose **Check confirmation** again to unlock **Download training pack**. Open **Transactions** for the request and payment links in TachiScan.
+1. In **Overview**, choose **Connect TAURUS** and approve the connection in your Signet extension. The connected account becomes the buyer when you create a new order.
+2. Choose **New order → Analyze classifier**. Under **Providers**, choose **Evaluate offer** and review the held-out model results.
+3. Open **Signet wallets and funding** and choose **Check spendable balances**. The buyer needs the quoted price plus a 1-sat fee in Tachi VTXOs. The selected seller needs at least 2 sats to open a request. Copy the seller’s Tachi key to fund it via **Send → Tachi** in TAURUS. [Tachi funding guide](https://docs.tachibtc.com/vtxo-quickstart/)
+4. Choose **Open request**, then **Check confirmation**. Once the provider’s request is confirmed, choose **Pay with TAURUS** and approve the amount and fee in the extension. [Tachi payment requests](https://docs.tachibtc.com/vault/payment-requests/)
+5. Choose **Check confirmation** again to unlock **Download training pack**. Open **Transactions** for the TAURUS buyer key and the request and payment links in TachiScan.
 
 If a broadcast response is lost, reopen the same order and check confirmation. MIRA journals the signed bytes before sending. **Resend signed transaction** submits those same bytes with the same hash.
+
+## Screenshots
+
+The walkthrough covers the factory inspection problem, the model evaluation, and a simulated TAURUS approval and settlement. [Download the 2:30 walkthrough](docs/media/MIRA-Tachi-Walkthrough-720p-Simran.mp4)
+
+| MIRA landing page | Factory inspection scenario |
+| --- | --- |
+| ![MIRA landing page with a preview of the Tachi Signet purchase workflow](docs/screenshots/01-mira-landing.png) | ![Visual inspection of a machined part with a rare crack highlighted](docs/screenshots/02-factory-inspection.png) |
+
+| Purchase architecture | Benchmark results |
+| --- | --- |
+| ![MIRA architecture from model diagnosis and offer evaluation to Tachi Signet settlement](docs/screenshots/03-purchase-architecture.png) | ![Held-out comparison of digit-eight predictions before and after retraining](docs/screenshots/04-benchmark-results.png) |
+
+| Provider offers | Model evaluation |
+| --- | --- |
+| ![Signed Atlas Data and Signal Labs offers with sample counts and prices in sats](docs/screenshots/05-provider-offers.png) | ![Workspace model metrics and results for a training pack evaluation](docs/screenshots/06-model-evaluation.png) |
 
 ## Development and verification
 
@@ -110,4 +127,4 @@ A secure browser cookie identifies each visitor’s orders and dedicated Signet 
 2. Run `pnpm install --frozen-lockfile` and `node --env-file=.env.local scripts/provision-host.mjs` from the repository root. This installs the pinned backend dependencies, checks the worker, and activates the release. Repeat after backend changes. Existing wallets and orders stay on the drive.
 3. Deploy with `vercel deploy --prod`. The public workspace opens without a password.
 
-Choose **Connect wallet** in the workspace to connect Xverse on Bitcoin Signet and see its payment address and confirmed Bitcoin balance. Tachi VTXO balances and native checkout authorization use the visitor-specific hosted wallets under **Signet wallets and funding**.
+**Connect wallet** in the Xverse panel shows its Bitcoin Signet address and confirmed Bitcoin balance. **Connect TAURUS** signs native Tachi purchases for new orders. **Signet wallets and funding** shows the buyer and this browser’s provider wallets.

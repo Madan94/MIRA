@@ -1,8 +1,9 @@
 import { ConnectWallet } from './wallet.tsx';
+import { signTaurusPayment, TaurusWallet, type TaurusAccount } from './taurus.tsx';
 import { BenchmarkExample } from './landing.tsx';
 import { ArrowRight, ChevronDown, CircleAlert, Download, FlaskConical, Plus, Wallet, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { defaultPolicy, type Policy, type Run } from '../shared/types.ts';
+import { defaultPolicy, type Policy, type Run, type TaurusPaymentTerms } from '../shared/types.ts';
 import { PageFooter, PageHeader } from './shell.tsx';
 import { Badge, Blank, Code, formatDate, Overview, Providers, RunBadge, shortId, Transactions } from './report.tsx';
 
@@ -15,6 +16,7 @@ const tabs = [
 type Tab = (typeof tabs)[number]['id'];
 type RunSummary = Pick<Run, 'id' | 'mode' | 'status' | 'date' | 'policy' | 'funds' | 'selected'> & { digit?: number; native: boolean };
 type CheckoutAction = 'evaluate' | 'request' | 'pay' | 'check';
+type FundingAccount = { role: string; bitcoinAddress: string; tachiPublicKey: string; spendableSats: string };
 
 let visitorSession: Promise<Response> | undefined;
 async function startSession() {
@@ -30,11 +32,13 @@ async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, options);
   if (response.status === 401) visitorSession = undefined;
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Unable to contact the MIRA service.');
+  if (!response.ok) throw Object.assign(new Error(data.error ?? 'Unable to contact the MIRA service.'), { status: response.status });
   return data as T;
 }
 
-function RunForm({ onClose, onStart, starting, error }: { onClose: () => void; onStart: (policy: Policy) => void; starting: boolean; error: string }) {
+function RunForm({ onClose, onStart, starting, error, buyer }: {
+  onClose: () => void; onStart: (policy: Policy) => void; starting: boolean; error: string; buyer?: TaurusAccount;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   const fields = [
@@ -61,7 +65,9 @@ function RunForm({ onClose, onStart, starting, error }: { onClose: () => void; o
         <label>Training imbalance digit<span className="input-wrap"><input name="imbalanceDigit" type="number" required min="0" max="9" defaultValue={defaultPolicy.imbalanceDigit} /></span></label>
         <label>Split seed<span className="input-wrap"><input name="seed" type="number" required min="0" max="4294967295" defaultValue={defaultPolicy.seed} /></span></label></div>
       </details>
-      <div className="run-mode-note"><Badge tone="gold">Tachi Signet</Badge><small>You authorize payment after reviewing the evaluation.</small></div>
+      <div className="run-mode-note"><Badge tone="gold">Tachi Signet</Badge>
+        <small>{buyer ? `Buyer · TAURUS ${shortId(buyer.publicKey)}` : 'Buyer · MIRA checkout wallet'}</small>
+      </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions"><button className="button button-outline" type="button" onClick={onClose} disabled={starting}>Cancel</button>
         <button className="button button-primary" type="submit" disabled={starting}>{starting ? 'Analyzing…' : 'Analyze classifier'}<ArrowRight size={17} /></button></div>
@@ -79,32 +85,36 @@ function HistoryTable({ runs, selected, onChoose }: { runs: RunSummary[]; select
   </section>;
 }
 
-function SignetFunding() {
-  const [accounts, setAccounts] = useState<{ role: string; bitcoinAddress: string; spendableSats: string }[]>([]);
+function SignetFunding({ buyerPublicKey }: { buyerPublicKey?: string }) {
+  const [accounts, setAccounts] = useState<FundingAccount[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   async function load() {
     setLoading(true);
     setError('');
-    try { setAccounts(await api<typeof accounts>('/api/signet/accounts')); }
+    try { setAccounts(await api<FundingAccount[]>(`/api/signet/accounts${buyerPublicKey ? `/${buyerPublicKey}` : ''}`)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not read balances.'); }
     finally { setLoading(false); }
   }
-  const names: Record<string, string> = { owner: 'Buyer', atlas: 'Atlas Data', signal: 'Signal Labs' };
+  const names: Record<string, string> = { owner: buyerPublicKey ? 'TAURUS buyer' : 'MIRA buyer', atlas: 'Atlas Data', signal: 'Signal Labs' };
   return <details className="panel signet-details">
     <summary>Signet wallets and funding <ChevronDown size={15} /></summary>
-    <p>Fund the buyer and your chosen provider with spendable Tachi Signet VTXOs. The buyer covers the purchase and a 1-sat fee. The provider needs at least 2 sats to open a request.</p>
-    {import.meta.env.MODE === 'hosted' && <p>This browser has its own hosted checkout wallets. Keep its site data to retain access to your orders and test funds.</p>}
+    <p>Use spendable Tachi Signet sats for the purchase and a 1-sat buyer fee. Your chosen provider needs at least 2 sats. In TAURUS, use Send → Tachi and the provider’s Tachi key to fund the provider.</p>
+    {import.meta.env.MODE === 'hosted' && <p>Keep this browser’s site data to retain access to your hosted orders and provider wallets.</p>}
     <div className="checkout-actions"><button type="button" className="button button-outline compact" disabled={loading} onClick={() => void load()}>
       {loading ? 'Reading Signet…' : 'Check spendable balances'}</button>
       <a className="text-link" href="https://docs.tachibtc.com/vtxo-quickstart/" target="_blank" rel="noreferrer">Funding guide <ArrowRight size={14} /></a></div>
     {error && <p role="alert">{error}</p>}
-    {!!accounts.length && <div className="table-scroll"><table className="data-table funding-table"><thead><tr><th>Wallet</th><th>Public Signet address</th><th>Spendable sats</th></tr></thead>
-      <tbody>{accounts.map(account => <tr key={account.role}><td data-label="Wallet">{names[account.role]}</td><td data-label="Signet address"><Code value={account.bitcoinAddress} /></td><td data-label="Spendable sats">{account.spendableSats}</td></tr>)}</tbody></table></div>}
+    {!!accounts.length && <div className="table-scroll"><table className="data-table funding-table"><thead><tr><th>Wallet</th><th>Signet address</th><th>Tachi key</th><th>Spendable sats</th></tr></thead>
+      <tbody>{accounts.map(account => <tr key={account.role}><td data-label="Wallet">{names[account.role]}</td><td data-label="Signet address"><Code value={account.bitcoinAddress} /></td>
+        <td data-label="Tachi key"><Code value={account.tachiPublicKey} /></td><td data-label="Spendable sats">{account.spendableSats}</td></tr>)}</tbody></table></div>}
   </details>;
 }
 
-function Purchase({ run, busy, onAction, onOffers }: { run: Run; busy: boolean; onAction: (action: CheckoutAction, authorization?: string) => void; onOffers: () => void }) {
+function Purchase({ run, busy, connectedBuyer, canResend, onAction, onOffers }: {
+  run: Run; busy: boolean; connectedBuyer?: string; canResend: boolean;
+  onAction: (action: CheckoutAction, authorization?: string) => void; onOffers: () => void;
+}) {
   const quote = run.quotes.find(offer => offer.provider === run.selected);
   const checkout = run.native;
   if (!checkout) return null;
@@ -116,14 +126,21 @@ function Purchase({ run, busy, onAction, onOffers }: { run: Run; busy: boolean; 
   const confirmed = run.status === 'completed';
   const open = checkout.requestStatus === 'open';
   const pendingRequest = checkout.requestStatus === 'pending';
+  const walletBuyer = checkout.buyerPublicKey;
+  const needsWallet = Boolean(walletBuyer && walletBuyer !== connectedBuyer);
   return <section className="panel checkout-panel">
     <div><h2>{confirmed ? 'Payment confirmed' : `Purchase from ${quote.name}`}</h2>
       <p>{confirmed ? `${quote.name} received ${quote.price} sats on Signet.`
-        : `${quote.price} Signet sats for ${quote.sampleCount} training samples. Buyer network fee: 1 sat.`}</p></div>
+        : `${quote.price} Signet sats for ${quote.sampleCount} training samples, plus a 1-sat buyer fee.`}</p>
+      {walletBuyer && <p>{confirmed ? 'Confirmed TAURUS payer' : 'TAURUS buyer'} <Code value={walletBuyer} /></p>}
+      {open && !checkout.paymentHash && !canResend && needsWallet && <p>Connect the TAURUS account attached to this order to pay.</p>}
+    </div>
     <div className="checkout-actions">
       {confirmed && <a className="button button-primary compact" href={`/api/runs/${run.id}/dataset`}>Download training pack <Download size={15} /></a>}
       {!checkout.requestId && !confirmed && <button type="button" className="button button-primary compact" disabled={busy} onClick={() => onAction('request', quote.hash)}>Open request · 1 sat provider fee</button>}
-      {open && !checkout.paymentHash && <button type="button" className="button button-primary compact" disabled={busy} onClick={() => onAction('pay', checkout.requestId)}>Pay {quote.price} sats <ArrowRight size={15} /></button>}
+      {open && !checkout.paymentHash && <button type="button" className="button button-primary compact" disabled={busy || (needsWallet && !canResend)} onClick={() => onAction('pay', checkout.requestId)}>
+        {canResend ? 'Resend signed payment' : `Pay ${quote.price} sats${walletBuyer ? ' with TAURUS' : ''}`} <ArrowRight size={15} />
+      </button>}
       {!confirmed && (pendingRequest || checkout.paymentHash) && run.status !== 'failed' && <>
         <button type="button" className="button button-primary compact" disabled={busy} onClick={() => onAction('check')}>Check confirmation</button>
         <button type="button" className="button button-outline compact" disabled={busy} onClick={() => checkout.paymentHash ? onAction('pay', checkout.requestId) : onAction('request', quote.hash)}>Resend signed transaction</button>
@@ -143,12 +160,17 @@ export function Workspace() {
   const [runId, setRunId] = useState(readSelection);
   const [run, setRun] = useState<Run>();
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState(false);
+  const [draft, setDraft] = useState<{ buyer?: TaurusAccount }>();
   const [starting, setStarting] = useState(false);
   const [formError, setFormError] = useState('');
   const [requestError, setRequestError] = useState('');
-  const [actionBusy, setActionBusy] = useState(false);
+  const [actionStatus, setActionStatus] = useState('');
+  const [taurus, setTaurus] = useState<TaurusAccount>();
+  const signedPayment = useRef<{ runId: string; requestId: string; hex: string } | undefined>(undefined);
+  const actionBusy = Boolean(actionStatus);
   const selected = run?.id === runId ? run : undefined;
+  const pending = signedPayment.current;
+  const canResend = Boolean(pending && pending.runId === selected?.id && pending.requestId === selected?.native?.requestId);
 
   function choose(id: string, openOverview = false) {
     const url = new URL(window.location.href);
@@ -157,8 +179,6 @@ export function Workspace() {
     setRunId(id);
     if (openOverview) setTab('overview');
   }
-
-  useEffect(() => { document.title = `${page.title} · MIRA`; }, [page]);
 
   useEffect(() => {
     let alive = true;
@@ -199,15 +219,16 @@ export function Workspace() {
     return () => { alive = false; controller.abort(); };
   }, [runId]);
 
-  const openForm = () => { setFormError(''); setModal(true); };
+  const openForm = () => { setFormError(''); setDraft({ buyer: taurus }); };
   async function start(policy: Policy) {
     setFormError('');
     setStarting(true);
     try {
-      const next = await api<Run>('/api/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(policy) });
+      const next = await api<Run>('/api/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...policy, buyerPublicKey: draft?.buyer?.publicKey }) });
       setRun(next);
       choose(next.id, true);
-      setModal(false);
+      setDraft(undefined);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Could not start a run.');
     } finally { setStarting(false); }
@@ -216,10 +237,28 @@ export function Workspace() {
   async function advance(action: CheckoutAction, authorization?: string) {
     if (!selected || actionBusy) return;
     setRequestError('');
-    setActionBusy(true);
+    setActionStatus('Processing checkout action…');
     const endpoint = `/api/runs/${selected.id}`;
+    const headers = { 'Content-Type': 'application/json' };
+    const post = (body: object): RequestInit => ({ method: 'POST', headers, body: JSON.stringify(body) });
     try {
-      const next = await api<Run>(`${endpoint}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authorization }) });
+      let signedTachiTxHex: string | undefined;
+      const buyer = selected.native?.buyerPublicKey;
+      if (action === 'pay' && buyer && authorization && !selected.native?.paymentHash) {
+        if (canResend) signedTachiTxHex = pending?.hex;
+        else {
+          if (taurus?.publicKey !== buyer) throw new Error('Connect the TAURUS account attached to this order.');
+          const terms = await api<TaurusPaymentTerms>(`${endpoint}/pay-terms`, post({ authorization }));
+          setActionStatus('Review and approve this payment in TAURUS.');
+          signedTachiTxHex = await signTaurusPayment(buyer, terms);
+          signedPayment.current = { runId: selected.id, requestId: authorization, hex: signedTachiTxHex };
+        }
+        setActionStatus('Submitting the signed payment to Tachi Signet…');
+      }
+      const next = await api<Run>(`${endpoint}/${action}`, post({ authorization, signedTachiTxHex }));
+      if (signedTachiTxHex !== undefined || next.native?.paymentHash) {
+        if (signedPayment.current?.runId === selected.id) signedPayment.current = undefined;
+      }
       setRun(next);
       setRuns(current => current.map(item => item.id === next.id ? { ...item, status: next.status, funds: next.funds } : item));
       if (action === 'evaluate') setTab('overview');
@@ -227,7 +266,9 @@ export function Workspace() {
       setRequestError(error instanceof Error ? error.message : 'Checkout action failed.');
       const saved = await api<Run>(endpoint).catch(() => undefined);
       if (saved) setRun(saved);
-    } finally { setActionBusy(false); }
+      if (signedPayment.current?.runId === selected.id && (saved?.native?.paymentHash
+        || (error instanceof Error && 'status' in error && error.status === 400))) signedPayment.current = undefined;
+    } finally { setActionStatus(''); }
   }
 
   const loadingOrder = !selected && (loading || Boolean(runId && !requestError));
@@ -241,18 +282,20 @@ export function Workspace() {
         {selected && <><span className="run-id">Run {shortId(selected.id)}</span><RunBadge status={selected.status} /></>}
         {loadingOrder && <span role="status">Loading order…</span>}
       </div>
-      <ConnectWallet />
-      <SignetFunding />
+      <TaurusWallet account={taurus} onAccount={setTaurus} />
+      <SignetFunding key={taurus?.publicKey ?? 'mira'} buyerPublicKey={taurus?.publicKey} />
       {(requestError || selected?.error) && <div className="error-banner" role="status"><CircleAlert size={17} />{requestError || selected?.error}</div>}
-      {actionBusy && <div className="run-bar" role="status"><span><Wallet size={16} /> Processing checkout action…</span></div>}
-      {tab === 'overview' && selected?.native && <Purchase run={selected} busy={actionBusy} onAction={(action, authorization) => void advance(action, authorization)} onOffers={() => setTab('providers')} />}
+      {actionBusy && <div className="run-bar" role="status"><span><Wallet size={16} /> {actionStatus}</span></div>}
+      {tab === 'overview' && selected?.native && <Purchase run={selected} busy={actionBusy} connectedBuyer={taurus?.publicKey} canResend={canResend}
+        onAction={(action, authorization) => void advance(action, authorization)} onOffers={() => setTab('providers')} />}
       {!loadingOrder && tab === 'overview' && <Overview key={selected?.id ?? 'empty'} run={selected} onStart={openForm} />}
       {!loadingOrder && tab === 'providers' && <Providers run={selected} onStart={openForm} busy={actionBusy} onReview={provider => void advance('evaluate', provider)} />}
       {tab === 'runs' && <HistoryTable runs={runs} selected={runId} onChoose={id => { if (!actionBusy) choose(id, true); }} />}
       {!loadingOrder && tab === 'transactions' && <Transactions run={selected} />}
       {!loadingOrder && !selected && !requestError && tab === 'overview' && <div className="workspace-example"><BenchmarkExample /></div>}
+      {tab === 'overview' && <ConnectWallet />}
     </main>
-    {modal && <RunForm onClose={() => setModal(false)} onStart={policy => void start(policy)} starting={starting} error={formError} />}
+    {draft && <RunForm onClose={() => setDraft(undefined)} onStart={policy => void start(policy)} starting={starting} error={formError} buyer={draft.buyer} />}
     <PageFooter home />
   </div>;
 }

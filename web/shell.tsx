@@ -2,7 +2,10 @@ import { ArrowRight, ArrowUp, Menu, X } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 
 function Brand() {
-  return <a href="/" className="brand" aria-label="MIRA home"><span className="mark" aria-hidden="true"><i /><i /><i /><i /><i /></span>MIRA<span className="brand-dot">.</span></a>;
+  return <a href="/" className="brand" aria-label="MIRA home">
+    <img className="brand-mark" src="/mira-logo.png" width="32" height="32" alt="" />
+    MIRA<span className="brand-dot">.</span>
+  </a>;
 }
 
 export function PageHeader({ label, children, action }: { label: string; children: ReactNode; action: ReactNode }) {

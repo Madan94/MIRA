@@ -84,7 +84,8 @@ export function addEvidence(run: Run, entry: Evidence) {
 
 export function quoteCommitment(quote: Omit<Quote, 'hash' | 'signature'>, run: Run) {
   const asset = run.native ? { asset: 'signet-sats' } : {};
-  return hashBytes(canonical({ domain: 'MIRA provider quote v1', chain: run.mode, run: run.chainRunId, policy: run.policyHash, ...asset, quote }));
+  const buyer = run.native?.buyerPublicKey ? { buyer: run.native.buyerPublicKey } : {};
+  return hashBytes(canonical({ domain: 'MIRA provider quote v1', chain: run.mode, run: run.chainRunId, policy: run.policyHash, ...asset, ...buyer, quote }));
 }
 
 async function discoverOffers(chain: Chain, contracts: Contracts, run: Run, digit: number) {
