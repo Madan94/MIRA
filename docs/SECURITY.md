@@ -13,8 +13,8 @@ MIRA saves the signed transaction and its hash before broadcast. If the response
 Training and evaluation run off-chain. The two providers supply disjoint sample pools from the same public digit dataset. The benchmark computes recall and accuracy on held-out data, and the order stores the quote, policy, dataset, and evaluation commitments.
 
 
-## Hosted operator access
+## Public hosted workspace
 
-The Vercel workspace uses a dedicated operator password and eight-hour signed sessions carried in secure, HTTP-only, same-site cookies. Every order, wallet, transaction, and download endpoint requires a valid session. The gateway checks the origin and JSON content type for each browser mutation and dispatches allowlisted checkout operations through the project’s Sandbox SDK.
+Each browser receives a random 256-bit capability in a secure, HTTP-only, same-site cookie. Its hash selects an isolated visitor directory on the private drive. The server derives that directory from the cookie for every order, wallet, transaction, and download request. Losing the cookie loses access to that visitor's hosted wallets. The gateway checks origin and JSON content type for browser mutations. Earlier operator cookies cannot select the previous shared signing directory.
 
-The private checkout sandbox exposes no HTTP port. A kernel file lock serializes worker commands within its session. The dedicated drive stores the hosted Signet keys, artifacts, and transaction journals under `/mnt/mira/state`. The local and hosted installations have independent identities. Anyone with operator access can authorize Signet payments from the hosted buyer.
+The checkout sandbox exposes no HTTP port. The worker serializes commands using a kernel file lock in each visitor workspace. Signed transaction journals and hosted Signet keys stay on the drive. Connecting Xverse shares its selected Bitcoin Signet address and reads its balance. Tachi checkout continues to use dedicated hosted signers with separate provider-request and buyer-payment approvals.

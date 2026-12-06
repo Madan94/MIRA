@@ -5,9 +5,6 @@ import { Landing } from './landing.tsx';
 import { BenchmarkDemo } from './demo.tsx';
 import { Workspace } from './workspace.tsx';
 
-import { OperatorWorkspace } from './operator.tsx';
-
 const path = location.pathname.replace(/\/$/, '');
-const workspace = import.meta.env.MODE === 'hosted' ? <OperatorWorkspace /> : <Workspace />;
-const page = path === '/demo' ? <BenchmarkDemo /> : path === '/workspace' ? workspace : <Landing />;
+const page = path === '/demo' ? <BenchmarkDemo /> : path === '/workspace' ? <Workspace /> : <Landing />;
 createRoot(document.getElementById('root')!).render(page);

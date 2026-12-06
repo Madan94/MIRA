@@ -18,7 +18,7 @@ export function BenchmarkDemo() {
     <main id="main-content">
       <div className="shell workspace-title">
         <h1>Benchmark demo</h1>
-        <p>Explore a recorded training-data purchase. Change the recall target to see whether the selected pack would pass your quality check. Live orders and Signet payments run in the operator workspace.</p>
+        <p>Explore a recorded training-data purchase. Change the recall target to see whether the selected pack would pass your quality check. Live orders and Signet payments run in your workspace.</p>
       </div>
       <section className="shell demo-policy" aria-label="Try a recall target">
         <div className="evaluation-card">

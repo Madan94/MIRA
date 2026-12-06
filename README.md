@@ -100,12 +100,14 @@ For implementation details, start with the [workspace](web/workspace.tsx), [HTTP
 
 ## Hosted workspace
 
-Open the [operator workspace](https://mira-agentic-markets.vercel.app/workspace) to create orders, evaluate offers, check wallet balances, and authorize Signet checkout. The [benchmark demo](https://mira-agentic-markets.vercel.app/demo) is available to visitors without signing in.
+Open the [public workspace](https://mira-agentic-markets.vercel.app/workspace) to create orders, evaluate offers, check wallet balances, and authorize Signet checkout. The [benchmark demo](https://mira-agentic-markets.vercel.app/demo) is available to visitors without signing in.
 
-The Vercel Function authenticates the operator and sends checkout operations to a private, resumable Vercel Sandbox. It runs the same Node checkout and Python evaluator as the local application. A Vercel Drive persists orders, training packs, journaled transactions, and dedicated hosted Signet identities across restarts. Fund the hosted addresses shown in **Signet wallets and funding** before authorizing a purchase.
+A secure browser cookie identifies each visitor’s orders and dedicated Signet test wallets. The Vercel Function routes checkout operations to that visitor’s directory in a private, resumable Vercel Sandbox. Clearing site data removes access to those wallets. It runs the same Node checkout and Python evaluator as the local application. A Vercel Drive persists orders, training packs, journaled transactions, and dedicated hosted Signet identities across restarts. Fund the hosted addresses shown in **Signet wallets and funding** before authorizing a purchase.
 
 ### Maintain the deployment
 
 1. Link the repository to the Vercel project and run `vercel env pull .env.local` to obtain its development OIDC credentials.
 2. Run `pnpm install --frozen-lockfile` and `node --env-file=.env.local scripts/provision-host.mjs` from the repository root. This installs the pinned backend dependencies, checks the worker, and activates the release. Repeat after backend changes. Existing wallets and orders stay on the drive.
-3. Set `MIRA_OPERATOR_SECRET` as a sensitive production environment variable using a cryptographically random password with at least 32 characters. The operator uses that password at sign-in. Deploy with `vercel deploy --prod`. Rotating the value and redeploying invalidates existing sessions.
+3. Deploy with `vercel deploy --prod`. The public workspace opens without a password.
+
+Choose **Connect wallet** in the workspace to connect Xverse on Bitcoin Signet and see its payment address and confirmed Bitcoin balance. Tachi VTXO balances and native checkout authorization use the visitor-specific hosted wallets under **Signet wallets and funding**.

@@ -18,7 +18,7 @@ function activity(run: Run, actor: string, title: string, description: string) {
 export async function nativeAccounts() {
   const client = signetClient();
   await verifyNetwork(client);
-  const { accounts } = readSignetKeys(false);
+  const { accounts } = readSignetKeys(process.env.MIRA_FLOCKED_WORKER === '1');
   return Promise.all((['owner', ...providerKeys] as const).map(async role => {
     const account = accounts[role];
     const inputs = await nativeVtxos(client, account.pubKey);
@@ -28,7 +28,7 @@ export async function nativeAccounts() {
 
 export async function analyzeCheckout(policy: Policy) {
   return withSignetLock(async () => {
-    const keys = readSignetKeys(false);
+    const keys = readSignetKeys(process.env.MIRA_FLOCKED_WORKER === '1');
     const diagnosis = await ml<Diagnosis>('diagnose', policy);
     const preparations = await Promise.all(providerKeys.map(async provider => ({ provider,
       pack: await ml<OfferPack>('quote', { ...policy, provider, digit: diagnosis.weakestDigit }) })));

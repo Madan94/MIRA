@@ -1,3 +1,5 @@
+import { ConnectWallet } from './wallet.tsx';
+import { BenchmarkExample } from './landing.tsx';
 import { ArrowRight, ChevronDown, CircleAlert, Download, FlaskConical, Plus, Wallet, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { defaultPolicy, type Policy, type Run } from '../shared/types.ts';
@@ -14,9 +16,19 @@ type Tab = (typeof tabs)[number]['id'];
 type RunSummary = Pick<Run, 'id' | 'mode' | 'status' | 'date' | 'policy' | 'funds' | 'selected'> & { digit?: number; native: boolean };
 type CheckoutAction = 'evaluate' | 'request' | 'pay' | 'check';
 
+let visitorSession: Promise<Response> | undefined;
+async function startSession() {
+  if (import.meta.env.MODE !== 'hosted') return;
+  visitorSession ??= fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  try {
+    if (!(await visitorSession).ok) throw new Error('Could not open this browser’s workspace.');
+  } catch (error) { visitorSession = undefined; throw error; }
+}
+
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
+  await startSession();
   const response = await fetch(path, options);
-  if (response.status === 401) window.dispatchEvent(new Event('mira-session-expired'));
+  if (response.status === 401) visitorSession = undefined;
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? 'Unable to contact the MIRA service.');
   return data as T;
@@ -82,6 +94,7 @@ function SignetFunding() {
   return <details className="panel signet-details">
     <summary>Signet wallets and funding <ChevronDown size={15} /></summary>
     <p>Fund the buyer and your chosen provider with spendable Tachi Signet VTXOs. The buyer covers the purchase and a 1-sat fee. The provider needs at least 2 sats to open a request.</p>
+    {import.meta.env.MODE === 'hosted' && <p>This browser has its own hosted checkout wallets. Keep its site data to retain access to your orders and test funds.</p>}
     <div className="checkout-actions"><button type="button" className="button button-outline compact" disabled={loading} onClick={() => void load()}>
       {loading ? 'Reading Signet…' : 'Check spendable balances'}</button>
       <a className="text-link" href="https://docs.tachibtc.com/vtxo-quickstart/" target="_blank" rel="noreferrer">Funding guide <ArrowRight size={14} /></a></div>
@@ -123,7 +136,7 @@ function readSelection() {
   return new URLSearchParams(window.location.search).get('run') ?? '';
 }
 
-export function Workspace({ onSignOut }: { onSignOut?: () => void } = {}) {
+export function Workspace() {
   const [tab, setTab] = useState<Tab>('overview');
   const page = tabs.find(item => item.id === tab)!;
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -221,7 +234,6 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void } = {}) {
   return <div className="workspace" id="top">
     <PageHeader label="Workspace sections" action={<button type="button" className="button button-primary nav-launch" onClick={openForm} disabled={actionBusy}><Plus size={18} /> New order</button>}>
       {tabs.map(({ id, label }) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}
-      {onSignOut && <button type="button" onClick={onSignOut}>Sign out</button>}
     </PageHeader>
     <main className="shell workspace-body" id="main-content">
       <div className="workspace-title"><h1>{page.title}</h1><p>{page.description}</p></div>
@@ -229,6 +241,7 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void } = {}) {
         {selected && <><span className="run-id">Run {shortId(selected.id)}</span><RunBadge status={selected.status} /></>}
         {loadingOrder && <span role="status">Loading order…</span>}
       </div>
+      <ConnectWallet />
       <SignetFunding />
       {(requestError || selected?.error) && <div className="error-banner" role="status"><CircleAlert size={17} />{requestError || selected?.error}</div>}
       {actionBusy && <div className="run-bar" role="status"><span><Wallet size={16} /> Processing checkout action…</span></div>}
@@ -237,6 +250,7 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void } = {}) {
       {!loadingOrder && tab === 'providers' && <Providers run={selected} onStart={openForm} busy={actionBusy} onReview={provider => void advance('evaluate', provider)} />}
       {tab === 'runs' && <HistoryTable runs={runs} selected={runId} onChoose={id => { if (!actionBusy) choose(id, true); }} />}
       {!loadingOrder && tab === 'transactions' && <Transactions run={selected} />}
+      {!loadingOrder && !selected && !requestError && tab === 'overview' && <div className="workspace-example"><BenchmarkExample /></div>}
     </main>
     {modal && <RunForm onClose={() => setModal(false)} onStart={policy => void start(policy)} starting={starting} error={formError} />}
     <PageFooter home />

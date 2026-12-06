@@ -26,6 +26,7 @@
     "@fontsource-variable/manrope": "5.2.8",
     "@noble/curves": "2.4.0",
     "@openzeppelin/contracts": "5.4.0",
+    "@sats-connect/core": "^0.20.0",
     "@scure/base": "2.0.0",
     "@tachibtc/tachi-sdk-ts": "0.3.0",
     "@tachibtc/taurus-vault-core": "0.4.0",

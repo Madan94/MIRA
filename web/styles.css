@@ -266,6 +266,6 @@ svg { flex-shrink: 0; }
   *, *::before, *::after { transition: none !important; }
 }
 
-.operator-form { display: grid; gap: 14px; padding: var(--panel-pad); max-width: 30rem; margin-top: 1rem; }
-.operator-form label { font-weight: 700; }
-.operator-form .button { justify-self: start; }
+.wallet-connection { border-left-color: var(--accent); }
+.wallet-connection > div { flex: 1 1 32rem; }
+.workspace-example > section { margin-top: 32px; padding-block: 32px; }
