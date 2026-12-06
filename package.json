@@ -16,6 +16,7 @@
     "contracts:compile": "node --import tsx scripts/signet.ts compile",
     "signet:accounts": "node --env-file-if-exists=.env --import tsx scripts/signet.ts accounts",
     "signet:doctor": "node --env-file-if-exists=.env --import tsx scripts/signet.ts doctor",
+    "signet:escrow-demo": "node --env-file-if-exists=.env --import tsx scripts/signet.ts escrow-demo",
     "signet:recover": "node --env-file-if-exists=.env --import tsx scripts/signet.ts recover"
   },
   "dependencies": {

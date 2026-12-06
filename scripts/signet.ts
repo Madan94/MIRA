@@ -1,9 +1,9 @@
 import { EVM_CHAIN_ID } from '@tachibtc/tachi-sdk-ts';
 import { compileContracts, compilerVersion, contractCall, read, type Contracts } from '../server/contracts.ts';
 import { readSignetKeys } from '../server/keys.ts';
-import { addEvidence, verifyContracts } from '../server/procurement.ts';
+import { addEvidence, installContracts, runProcurement, validatePolicy, verifyContracts } from '../server/procurement.ts';
 import { balances, manifestPath, publicSignetAccounts, signetChain, signetClient, signetRpc, syncSignetJournal, verifyNetwork, withSignetLock } from '../server/signet-chain.ts';
-import { readJson, readRun, saveRun } from '../server/storage.ts';
+import { createRun, readJson, readRun, saveRun, writeJson } from '../server/storage.ts';
 import type { Address } from 'viem';
 import type { Evidence } from '../shared/types.ts';
 
@@ -13,6 +13,40 @@ const broadcast = args.includes('--broadcast');
 const argument = (flag: string) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
 
 function show(result: unknown) { console.log(JSON.stringify(result, (_, value) => typeof value === 'bigint' ? value.toString() : value, 2)); }
+
+async function escrowDemo(client: ReturnType<typeof signetClient>) {
+  if (!broadcast) throw new Error('Use pnpm signet:escrow-demo --broadcast to authorize this Signet test run.');
+  await withSignetLock(async () => {
+    const chain = await signetChain(client, entry => {
+      console.error(`${entry.label}: ${entry.status} ${entry.explorer ?? ''}`.trimEnd());
+    });
+    await syncSignetJournal(client);
+    const unfunded = (await balances(client)).filter(account => BigInt(account.spendableSats) === 0n);
+    if (unfunded.length) {
+      throw new Error(`Fund these roles with spendable Signet VTXOs: ${unfunded.map(account => account.role).join(', ')}. See pnpm signet:doctor.`);
+    }
+
+    const run = createRun(validatePolicy({}), 'signet');
+    console.error(`Signet escrow run ${run.id}`);
+    await runProcurement(run, async () => {
+      const existing = readJson<Manifest>(manifestPath);
+      if (existing) {
+        await verifyContracts(chain, existing.contracts);
+        return { chain, ...existing };
+      }
+      const deployment = await installContracts(chain, 'mira-signet-escrow-v1');
+      await verifyContracts(chain, deployment.contracts);
+      const manifest: Manifest = {
+        network: 'signet', compiler: compilerVersion(), evm: 'cancun', chainId: `0x${EVM_CHAIN_ID.toString(16)}`,
+        ...deployment,
+      };
+      writeJson(manifestPath, manifest);
+      return { chain, ...manifest };
+    });
+    show({ id: run.id, status: run.status, contracts: run.contracts, funds: run.funds, error: run.error, evidence: run.evidence });
+    if (run.status !== 'completed') process.exitCode = 1;
+  });
+}
 
 async function main() {
   if (command === 'compile') {
@@ -24,6 +58,7 @@ async function main() {
     return;
   }
   const client = signetClient();
+  if (command === 'escrow-demo') return escrowDemo(client);
   if (command === 'doctor') {
     const network = await verifyNetwork(client);
     show({ ...network, network: 'signet', rpc: signetRpc, chainId: `0x${EVM_CHAIN_ID.toString(16)}`, accounts: await balances(client),

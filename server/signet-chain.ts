@@ -61,15 +61,17 @@ export async function syncSignetJournal(client: TachiClient) {
 }
 
 export function publicSignetAccounts(keys = readSignetKeys(false)) {
-  return roles.map(role => ({ role, address: keys.accounts[role].address, bitcoinAddress: keys.accounts[role].bitcoinAddress }));
+  return roles.map(role => {
+    const { address, bitcoinAddress, pubKey } = keys.accounts[role];
+    return { role, address, bitcoinAddress, tachiPublicKey: pubKey };
+  });
 }
 
 export async function balances(client: TachiClient, keys = readSignetKeys(false)) {
-  return await Promise.all(roles.map(async role => {
-    const account = keys.accounts[role];
-    const { vtxos } = await client.getAddressVtxos(account.pubKey);
+  return await Promise.all(publicSignetAccounts(keys).map(async account => {
+    const { vtxos } = await client.getAddressVtxos(account.tachiPublicKey);
     return {
-      role, address: account.address, bitcoinAddress: account.bitcoinAddress,
+      ...account,
       spendableSats: vtxos.filter(coin => !coin.spent && !coin.locked).reduce((sum, coin) => sum + BigInt(coin.amount), 0n).toString(),
     };
   }));

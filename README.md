@@ -68,7 +68,15 @@ Training data and evaluation stay on the application backend. Tachi records the 
 | [Native checkout](server/native-payment.ts) | Binds the order and quote in the request memo. Verifies and broadcasts the signed TAURUS payment using Taurus Vault Core. |
 | [Confirmation and delivery](server/checkout.ts) | Checks the settled request against the order’s buyer, payment hash, and amount. The download endpoint verifies that the file matches the agreed digest. |
 
-The repository also includes a [Solidity escrow](contracts/Mira.sol) and a [local EVM test harness](tests/procurement.test.ts) for reservation, payout, and refund experiments. The workspace purchase above settles directly in native Signet sats and requires no contract deployment.
+### Signet deployment and transaction evidence
+
+The hosted checkout uses native Tachi Signet payment requests. The MIRA [Solidity escrow](contracts/Mira.sol) runs in the [local EVM test harness](tests/procurement.test.ts) for reservation, payout, and refund experiments. There is no MIRA contract address on Signet for the hosted checkout.
+
+The recorded walkthrough uses a simulated TAURUS approval and settlement, so it has no confirmed TachiScan receipts. For a live purchase, the workspace’s **Transactions** tab links the provider’s payment request and the buyer’s payment to their TachiScan records. The backend verifies the payer, amount, and transaction hash before unlocking the training pack.
+
+The Tachi prize requires a smart contract deployed on Tachi Signet, its contract address, and TachiScan links to successful transactions. MIRA’s current hosted deployment does not meet this requirement. [ETHGlobal Tachi prize rules](https://ethglobal.com/events/agenticmarkets/prizes#tachi)
+
+To run the escrow demo on Signet, use `pnpm signet:accounts` to list the dedicated test signers. Fund their Tachi public keys with spendable VTXOs via **Send → Tachi** in TAURUS, then check the balances with `pnpm signet:doctor`. Run `pnpm signet:escrow-demo --broadcast` to deploy the contracts and attempt the benchmark order using test MIRA tokens for escrow and Signet sats for fees. A completed run prints the contract addresses, payout, and TachiScan transaction links.
 
 ## Run locally
 
