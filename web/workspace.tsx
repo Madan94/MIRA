@@ -16,8 +16,9 @@ type CheckoutAction = 'evaluate' | 'request' | 'pay' | 'check';
 
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, options);
+  if (response.status === 401) window.dispatchEvent(new Event('mira-session-expired'));
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Unable to contact the local MIRA service.');
+  if (!response.ok) throw new Error(data.error ?? 'Unable to contact the MIRA service.');
   return data as T;
 }
 
@@ -122,7 +123,7 @@ function readSelection() {
   return new URLSearchParams(window.location.search).get('run') ?? '';
 }
 
-export function Workspace() {
+export function Workspace({ onSignOut }: { onSignOut?: () => void } = {}) {
   const [tab, setTab] = useState<Tab>('overview');
   const page = tabs.find(item => item.id === tab)!;
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -220,6 +221,7 @@ export function Workspace() {
   return <div className="workspace" id="top">
     <PageHeader label="Workspace sections" action={<button type="button" className="button button-primary nav-launch" onClick={openForm} disabled={actionBusy}><Plus size={18} /> New order</button>}>
       {tabs.map(({ id, label }) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}
+      {onSignOut && <button type="button" onClick={onSignOut}>Sign out</button>}
     </PageHeader>
     <main className="shell workspace-body" id="main-content">
       <div className="workspace-title"><h1>{page.title}</h1><p>{page.description}</p></div>

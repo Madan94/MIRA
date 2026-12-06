@@ -1,9 +1,8 @@
 import { createReadStream, existsSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
-import { analyzeCheckout, checkoutAction, nativeAccounts, readPurchasedDataset } from './checkout.ts';
-import { validatePolicy } from './procurement.ts';
-import { listRuns, readRun, root, stateDir } from './storage.ts';
+import { dispatchCheckout } from './routes.ts';
+import { root, stateDir } from './storage.ts';
 
 const dev = process.argv.includes('--dev');
 const port = Number(process.env.MIRA_PORT ?? 8787);
@@ -39,44 +38,19 @@ async function body(request: IncomingMessage) {
 }
 
 async function api(request: IncomingMessage, response: ServerResponse, path: string) {
-  if (request.method === 'GET' && path === '/api/signet/accounts') {
-    try { json(response, 200, await nativeAccounts()); }
-    catch (error) { json(response, 502, { error: error instanceof Error ? error.message : 'Unable to read Signet balances.' }); }
-    return;
-  }
-  if (request.method === 'GET' && path === '/api/runs') {
-    json(response, 200, listRuns().slice(0, 50).map(({ id, mode, status, date, policy, funds, diagnosis, selected, native }) =>
-      ({ id, mode, status, date, policy, funds, digit: diagnosis?.weakestDigit, selected, native: Boolean(native) })));
-    return;
-  }
-  const dataset = /^\/api\/runs\/([\da-f-]{36})\/dataset$/.exec(path);
-  if (request.method === 'GET' && dataset) {
-    const raw = readPurchasedDataset(dataset[1]);
-    if (!raw) return json(response, 404, { error: 'Training pack is available after confirmed payment.' });
-    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
-      'Content-Disposition': `attachment; filename="mira-training-${dataset[1]}.json"` });
-    response.end(raw);
-    return;
-  }
-  if (request.method === 'GET' && path.startsWith('/api/runs/')) {
-    const run = readRun(path.slice('/api/runs/'.length));
-    json(response, run ? 200 : 404, run ?? { error: 'Run not found.' });
-    return;
-  }
-  const action = /^\/api\/runs\/([\da-f-]{36})\/(evaluate|request|pay|check)$/.exec(path);
-  if (request.method === 'POST' && (path === '/api/runs' || action)) {
+  if (request.method === 'POST') {
     if (request.headers.origin && request.headers.origin !== `http://${request.headers.host}`) return json(response, 403, { error: 'Checkout actions are available only from the local workspace.' });
     if (!request.headers['content-type']?.startsWith('application/json')) return json(response, 415, { error: 'Send JSON checkout settings.' });
-    try {
-      const input = await body(request);
-      const run = action ? await checkoutAction(action[1], action[2], input?.authorization) : await analyzeCheckout(validatePolicy(input));
-      json(response, action ? 200 : 201, run);
-    } catch (error) {
-      json(response, 400, { error: error instanceof Error ? error.message : 'Unable to complete the checkout action.' });
-    }
-    return;
   }
-  json(response, 404, { error: 'Endpoint not found.' });
+  let input;
+  try { input = request.method === 'POST' ? await body(request) : undefined; }
+  catch { return json(response, 400, { error: 'Invalid checkout settings.' }); }
+  const result = await dispatchCheckout(request.method ?? '', path, input);
+  if (result.filename) response.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+  if (result.filename) {
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    response.end(result.body);
+  } else json(response, result.status, result.body);
 }
 
 async function handler(request: IncomingMessage, response: ServerResponse) {

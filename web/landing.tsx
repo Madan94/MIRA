@@ -8,9 +8,6 @@ import './landing.css';
 
 const { digit, diagnosisAccuracy, diagnosisDigit, finalTest, acceptance, quotes, selected } = benchmark;
 const chosenOffer = quotes.find(quote => quote.provider === selected)!;
-const publicDemo = import.meta.env.MODE === 'public-demo';
-const workspaceUrl = publicDemo ? '/demo' : '/workspace';
-const workspaceAction = publicDemo ? 'Explore benchmark' : 'Open workspace';
 const tachiDocs = 'https://docs.tachibtc.com/vault/payment-requests/';
 const sections = [['Scenario', '#real-time-scenario'], ['Benchmark', '#benchmark'], ['Architecture', '#architecture'], ['Tachi integration', '#tachi'], ['FAQ', '#faq']];
 const tachiComponents = [
@@ -23,7 +20,7 @@ const questions = [
   ['How does MIRA decide which digit needs more data?', 'MIRA trains a baseline classifier and measures recall for each digit on a separate diagnosis split. The digit with the lowest recall becomes the target for a training pack.'],
   ['Who supplies the training packs?', 'Atlas Data and Signal Labs are project-operated providers. Each has its own signing key and sample pool from the public digits dataset. The workspace shows the signed offers so you can choose which pack to evaluate.'],
   ['When do I authorize a payment?', 'Set the spending cap before evaluating an offer. Once the candidate meets your acceptance target, you can authorize the provider request, review the price, and approve the buyer’s payment in the workspace.'],
-  ['What runs locally and what runs on Signet?', 'Diagnosis, retraining, and evaluation run locally. The funded provider and buyer wallets submit the payment request and payment to Tachi Signet. Checking confirmation unlocks the download for that order.'],
+  ['What runs on Signet?', 'Diagnosis, retraining, and evaluation run on the application backend. The funded provider and buyer wallets submit the payment request and payment to Tachi Signet. Checking confirmation unlocks the download for that order.'],
 ];
 
 function Hero() {
@@ -32,7 +29,7 @@ function Hero() {
       <a className="hero-powered" href="#tachi"><Network size={14} /> Powered by Tachi. <ArrowUpRight size={13} /></a>
       <h1 id="hero-title"><span className="sr-only">MIRA. </span>Intelligence that acquires <br /><em>what it lacks.</em></h1>
       <p>MIRA finds the digit your classifier misses, evaluates targeted training data, and lets you approve the purchase on Bitcoin Signet.</p>
-      <div className="hero-actions"><a className="button button-primary" href={workspaceUrl}>{workspaceAction} <ArrowRight size={16} /></a><a className="button button-secondary" href="#architecture">See how it works <ArrowDown size={15} /></a></div>
+      <div className="hero-actions"><a className="button button-primary" href="/workspace">Open workspace <ArrowRight size={16} /></a><a className="button button-secondary" href="#architecture">See how it works <ArrowDown size={15} /></a><a className="text-link" href="/demo">Try the benchmark demo <ArrowUpRight size={16} /></a></div>
     </div>
     <HeroFlow />
   </div></section>;
@@ -62,7 +59,7 @@ export function BenchmarkExample() {
 export function Landing() {
   return <div className="landing" id="top">
     <a className="benchmark-banner" href="#benchmark"><span>Digit {digit} recall rose from {percent(finalTest.baseline.recall)} to {percent(finalTest.candidate.recall)}.</span><ArrowRight size={17} aria-hidden="true" /></a>
-    <PageHeader label="Main navigation" action={<a className="button button-primary nav-launch" href={workspaceUrl}>{publicDemo ? 'Benchmark demo' : 'Workspace'} <ArrowUpRight size={17} /></a>}>
+    <PageHeader label="Main navigation" action={<a className="button button-primary nav-launch" href="/workspace">Workspace <ArrowUpRight size={17} /></a>}>
       {sections.map(([title, href]) => <a key={href} href={href}>{title}</a>)}
     </PageHeader>
     <main id="main-content">
@@ -72,7 +69,7 @@ export function Landing() {
       <section id="architecture" className="landing-section" aria-labelledby="architecture-title"><div className="shell" id="workflow"><ArchitectureFlow /></div></section>
       <section id="tachi" className="landing-section" aria-labelledby="components-title"><div className="shell">
         <div className="center-heading"><h2 id="components-title">How the provider gets paid.</h2>
-          <p>Training happens locally. Tachi records the request and payment on Signet so the buyer can trace the purchase.</p>
+          <p>Training runs off-chain. Tachi records the request and payment on Signet so the buyer can trace the purchase.</p>
           <a className="text-link" href={tachiDocs} target="_blank" rel="noreferrer">Explore Tachi payment requests <ArrowUpRight size={15} /></a></div>
         <div className="component-grid">{tachiComponents.map(({ icon: Icon, name, text, color }) => <article className={`component-card tone-${color}`} key={name}>
           <span className="component-art"><Icon size={30} strokeWidth={1.5} /></span><h3>{name}</h3><p>{text}</p></article>)}</div>
@@ -82,7 +79,7 @@ export function Landing() {
       </div></section>
       <section id="safeguards" className="landing-section closing" aria-labelledby="safeguards-title"><div className="shell closing-inner">
         <h2 id="safeguards-title">You approve the payment.</h2><p>Set your budget and recall target, then review the model’s improvement before you spend.</p>
-        <a className="button button-primary" href={workspaceUrl}>{workspaceAction} <ArrowRight size={16} /></a>
+        <a className="button button-primary" href="/workspace">Open workspace <ArrowRight size={16} /></a>
       </div></section>
     </main>
     <PageFooter />

@@ -162,6 +162,8 @@ export async function signetChain(client: TachiClient, onEvidence: (entry: Evide
 }
 
 export async function withSignetLock<T>(work: () => Promise<T>) {
+  // The hosted worker runs under a kernel flock for its entire lifetime.
+  if (process.env.MIRA_FLOCKED_WORKER === '1') return work();
   const path = join(directory, 'operator.lock');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   try { writeFileSync(path, `${process.pid}\n`, { flag: 'wx', mode: 0o600 }); }

@@ -265,3 +265,7 @@ svg { flex-shrink: 0; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
+
+.operator-form { display: grid; gap: 14px; padding: var(--panel-pad); max-width: 30rem; margin-top: 1rem; }
+.operator-form label { font-weight: 700; }
+.operator-form .button { justify-self: start; }

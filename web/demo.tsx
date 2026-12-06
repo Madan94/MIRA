@@ -12,13 +12,13 @@ export function BenchmarkDemo() {
   useEffect(() => { document.title = 'Benchmark demo · MIRA'; }, []);
 
   return <div className="landing workspace" id="top">
-    <PageHeader label="Benchmark navigation" action={<a className="button button-primary" href="https://github.com/Madan94/MIRA#run-locally">Run locally <ArrowUpRight size={17} /></a>}>
+    <PageHeader label="Benchmark navigation" action={<a className="button button-primary" href="/workspace">Open workspace <ArrowUpRight size={17} /></a>}>
       <a href="/">Project home</a><a href="#benchmark">Model results</a>
     </PageHeader>
     <main id="main-content">
       <div className="shell workspace-title">
         <h1>Benchmark demo</h1>
-        <p>Explore a recorded training-data purchase. Change the recall target to see whether the selected pack would pass your quality check. Live orders and Signet payments run in the local workspace.</p>
+        <p>Explore a recorded training-data purchase. Change the recall target to see whether the selected pack would pass your quality check. Live orders and Signet payments run in the operator workspace.</p>
       </div>
       <section className="shell demo-policy" aria-label="Try a recall target">
         <div className="evaluation-card">

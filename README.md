@@ -6,7 +6,7 @@ Which training data is worth buying? MIRA finds the class a model struggles with
 
 **Model Improvement and Resource Acquisition** · Built for ETHGlobal Agentic Markets · Powered by Tachi Signet
 
-[Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
+[Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
 
 ## The problem with buying more data
 
@@ -30,7 +30,7 @@ The landing page displays this saved benchmark. Each workspace order generates i
 
 ```mermaid
 flowchart TD
-    UI["Buyer · React workspace"] -->|"Set budget and quality targets"| API["Local Node.js checkout"]
+    UI["Buyer · React workspace"] -->|"Set budget and quality targets"| API["Node.js checkout"]
     API -->|"Diagnose weakest class"| ML["Python · scikit-learn SVM"]
     API -->|"Collect signed offers"| P["Atlas Data and Signal Labs"]
     P -->|"Quote and dataset digest"| API
@@ -44,14 +44,14 @@ flowchart TD
     API -->|"After confirmation and digest check"| DOWNLOAD["Download training pack"]
 ```
 
-Training data and model evaluation stay on the local machine. Tachi records the provider’s request and the buyer’s payment. The order connects the two through signed quote terms and the dataset digest.
+Training data and evaluation stay on the application backend. Tachi records the provider’s request and the buyer’s payment. The order connects the two through signed quote terms and the dataset digest.
 
 ### How MIRA uses Tachi
 
 | Component | Role in a purchase |
 | --- | --- |
 | [Signet SDK and RPC](server/signet-chain.ts) | Checks the network and queries spendable virtual transaction outputs (VTXOs). The backend uses the official Signet RPC. |
-| [Local signing identities](server/keys.ts) | Keeps buyer and seller keys on the operator’s machine. Each seller signs the terms of its offer. |
+| [Local signing identities](server/keys.ts) | Keeps buyer and seller keys on the backend. Each seller signs the terms of its offer. |
 | [Native checkout](server/native-payment.ts) | Uses Taurus Vault Core to build, sign, and encode the provider’s request and the buyer’s payment. The request memo binds the order ID and quote hash. |
 | [Confirmation and delivery](server/checkout.ts) | Checks the settled request against the expected buyer, payment hash, and amount. The download endpoint verifies that the file matches the agreed digest. |
 
@@ -98,6 +98,14 @@ If a broadcast response is lost, reopen the same order and check confirmation. M
 
 For implementation details, start with the [workspace](web/workspace.tsx), [HTTP API](server/main.ts), and [ML experiment](ml/experiment.py). The [AI use and attribution notes](docs/AI_USAGE.md) document the build process.
 
-## Vercel demo
+## Hosted workspace
 
-The [public landing page](https://mira-agentic-markets.vercel.app/) links to an [interactive benchmark replay](https://mira-agentic-markets.vercel.app/demo). The recall slider uses the saved acceptance result. Visitors can explore the model’s scores without opening a wallet. For new orders, training, and payment authorization, use the local workspace above.
+Open the [operator workspace](https://mira-agentic-markets.vercel.app/workspace) to create orders, evaluate offers, check wallet balances, and authorize Signet checkout. The [benchmark demo](https://mira-agentic-markets.vercel.app/demo) is available to visitors without signing in.
+
+The Vercel Function authenticates the operator and sends checkout operations to a private, resumable Vercel Sandbox. It runs the same Node checkout and Python evaluator as the local application. A Vercel Drive persists orders, training packs, journaled transactions, and dedicated hosted Signet identities across restarts. Fund the hosted addresses shown in **Signet wallets and funding** before authorizing a purchase.
+
+### Maintain the deployment
+
+1. Link the repository to the Vercel project and run `vercel env pull .env.local` to obtain its development OIDC credentials.
+2. Run `pnpm install --frozen-lockfile` and `node --env-file=.env.local scripts/provision-host.mjs` from the repository root. This installs the pinned backend dependencies, checks the worker, and activates the release. Repeat after backend changes. Existing wallets and orders stay on the drive.
+3. Set `MIRA_OPERATOR_SECRET` as a sensitive production environment variable using a cryptographically random password with at least 32 characters. The operator uses that password at sign-in. Deploy with `vercel deploy --prod`. Rotating the value and redeploying invalidates existing sessions.
