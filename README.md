@@ -97,3 +97,7 @@ If a broadcast response is lost, reopen the same order and check confirmation. M
 | `pnpm contracts:compile` | Compiles the experimental Solidity contracts for Cancun |
 
 For implementation details, start with the [workspace](web/workspace.tsx), [HTTP API](server/main.ts), and [ML experiment](ml/experiment.py). The [AI use and attribution notes](docs/AI_USAGE.md) document the build process.
+
+## Vercel demo
+
+The [public landing page](https://mira-agentic-markets.vercel.app/) links to an [interactive benchmark replay](https://mira-agentic-markets.vercel.app/demo). The recall slider uses the saved acceptance result. Visitors can explore the model’s scores without opening a wallet. For new orders, training, and payment authorization, use the local workspace above.

@@ -147,3 +147,9 @@
   .motion-control { display: none; }
 }
 .landing main, .landing-section, .hero { background: #fff; }
+.demo-policy { padding-block: 12px clamp(36px, 5vw, 68px); }
+.demo-policy .evaluation-card { max-width: 48rem; }
+.demo-policy p { font-size: var(--type-body); color: var(--muted); }
+.demo-slider { display: flex; gap: 20px; align-items: center; margin: 18px 0; color: var(--accent-strong); }
+.demo-slider input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.demo-slider strong { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }

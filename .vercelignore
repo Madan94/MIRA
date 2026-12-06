@@ -1,0 +1,13 @@
+.git
+.vercel
+.env*
+.mira
+.venv
+node_modules
+dist
+contracts
+docs
+ml
+scripts
+server
+tests

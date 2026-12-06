@@ -8,6 +8,9 @@ import './landing.css';
 
 const { digit, diagnosisAccuracy, diagnosisDigit, finalTest, acceptance, quotes, selected } = benchmark;
 const chosenOffer = quotes.find(quote => quote.provider === selected)!;
+const publicDemo = import.meta.env.MODE === 'public-demo';
+const workspaceUrl = publicDemo ? '/demo' : '/workspace';
+const workspaceAction = publicDemo ? 'Explore benchmark' : 'Open workspace';
 const tachiDocs = 'https://docs.tachibtc.com/vault/payment-requests/';
 const sections = [['Scenario', '#real-time-scenario'], ['Benchmark', '#benchmark'], ['Architecture', '#architecture'], ['Tachi integration', '#tachi'], ['FAQ', '#faq']];
 const tachiComponents = [
@@ -29,13 +32,13 @@ function Hero() {
       <a className="hero-powered" href="#tachi"><Network size={14} /> Powered by Tachi. <ArrowUpRight size={13} /></a>
       <h1 id="hero-title"><span className="sr-only">MIRA. </span>Intelligence that acquires <br /><em>what it lacks.</em></h1>
       <p>MIRA finds the digit your classifier misses, evaluates targeted training data, and lets you approve the purchase on Bitcoin Signet.</p>
-      <div className="hero-actions"><a className="button button-primary" href="/workspace">Open workspace <ArrowRight size={16} /></a><a className="button button-secondary" href="#architecture">See how it works <ArrowDown size={15} /></a></div>
+      <div className="hero-actions"><a className="button button-primary" href={workspaceUrl}>{workspaceAction} <ArrowRight size={16} /></a><a className="button button-secondary" href="#architecture">See how it works <ArrowDown size={15} /></a></div>
     </div>
     <HeroFlow />
   </div></section>;
 }
 
-function BenchmarkExample() {
+export function BenchmarkExample() {
   const missed = diagnosisDigit.support - diagnosisDigit.correct;
   return <section id="benchmark" className="landing-section benchmark-section" aria-labelledby="benchmark-title"><div className="shell">
     <div className="center-heading"><h2 id="benchmark-title">The model kept missing eights.</h2>
@@ -59,7 +62,7 @@ function BenchmarkExample() {
 export function Landing() {
   return <div className="landing" id="top">
     <a className="benchmark-banner" href="#benchmark"><span>Digit {digit} recall rose from {percent(finalTest.baseline.recall)} to {percent(finalTest.candidate.recall)}.</span><ArrowRight size={17} aria-hidden="true" /></a>
-    <PageHeader label="Main navigation" action={<a className="button button-primary nav-launch" href="/workspace">Workspace <ArrowUpRight size={17} /></a>}>
+    <PageHeader label="Main navigation" action={<a className="button button-primary nav-launch" href={workspaceUrl}>{publicDemo ? 'Benchmark demo' : 'Workspace'} <ArrowUpRight size={17} /></a>}>
       {sections.map(([title, href]) => <a key={href} href={href}>{title}</a>)}
     </PageHeader>
     <main id="main-content">
@@ -79,7 +82,7 @@ export function Landing() {
       </div></section>
       <section id="safeguards" className="landing-section closing" aria-labelledby="safeguards-title"><div className="shell closing-inner">
         <h2 id="safeguards-title">You approve the payment.</h2><p>Set your budget and recall target, then review the model’s improvement before you spend.</p>
-        <a className="button button-primary" href="/workspace">Open workspace <ArrowRight size={16} /></a>
+        <a className="button button-primary" href={workspaceUrl}>{workspaceAction} <ArrowRight size={16} /></a>
       </div></section>
     </main>
     <PageFooter />

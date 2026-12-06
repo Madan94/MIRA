@@ -88,7 +88,7 @@ async function handler(request: IncomingMessage, response: ServerResponse) {
     if (path.startsWith('/api/')) return await api(request, response, path);
     if (vite) return vite.middlewares(request, response);
     if (request.method !== 'GET' && request.method !== 'HEAD') return json(response, 405, { error: 'Unsupported method.' });
-    const relative = ['/', '/workspace', '/workspace/'].includes(path) ? '/index.html' : path;
+    const relative = ['/', '/workspace', '/workspace/', '/demo', '/demo/'].includes(path) ? '/index.html' : path;
     if (!/^\/(?:assets\/[\w.-]+|mira-hero\.webp|favicon\.svg|index\.html)$/.test(relative)) return json(response, 404, { error: 'Page not found.' });
     const pathOnDisk = join(dist, relative);
     if (!existsSync(pathOnDisk)) return json(response, 404, { error: 'Asset not found.' });
