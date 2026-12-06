@@ -1,3 +1,5 @@
+<img src="docs/media/mira-logo-transparent.png" alt="MIRA logo" width="120" />
+
 # MIRA
 
 **Intelligence that acquires what it lacks.**
@@ -8,7 +10,7 @@ Which training data is worth buying? MIRA finds the class a model struggles with
 
 [Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
 
-![MIRA landing page with a preview of the Tachi Signet purchase workflow](docs/screenshots/01-mira-landing.png)
+![MIRA cover illustrating diagnosis, discovery, purchase, retraining, evaluation, and settlement on Tachi](docs/media/mira-cover.png)
 
 ## The problem with buying more data
 
@@ -119,6 +121,8 @@ For implementation details, start with the [workspace](web/workspace.tsx), [HTTP
 ## Hosted workspace
 
 Open the [public workspace](https://mira-agentic-markets.vercel.app/workspace) to create orders, evaluate offers, check wallet balances, and authorize Signet checkout. The [benchmark demo](https://mira-agentic-markets.vercel.app/demo) is available to visitors without signing in.
+
+![MIRA landing page with a preview of the Tachi Signet purchase workflow](docs/screenshots/01-mira-landing.png)
 
 A secure browser cookie identifies each visitor’s orders and dedicated Signet test wallets. The Vercel Function routes checkout operations to that visitor’s directory in a private, resumable Vercel Sandbox. Clearing site data removes access to those wallets. It runs the same Node checkout and Python evaluator as the local application. A Vercel Drive persists orders, training packs, journaled transactions, and dedicated hosted Signet identities across restarts. Fund the hosted addresses shown in **Signet wallets and funding** before authorizing a purchase.
 
