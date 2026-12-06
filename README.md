@@ -8,7 +8,7 @@ Which training data is worth buying? MIRA finds the class a model struggles with
 
 **Model Improvement and Resource Acquisition** · Built for ETHGlobal Agentic Markets · Powered by Tachi Signet
 
-**[Live Demo](https://mira-agentic-markets.vercel.app/)** · **[Demo Video](https://drive.google.com/file/d/1Bv4Bwv3LYWd5UdTE-R2LfBvx2NF6tYIj/view?usp=sharing)**
+**[Live Demo](https://mira-agentic-markets.vercel.app/)** · **[Demo Video](docs/media/MIRA-Tachi-Walkthrough-720p-Amelia.mp4)**
 
 [Hosted workspace](https://mira-agentic-markets.vercel.app/workspace) · [Run locally](#run-locally) · [Architecture](#architecture) · [Walk through a purchase](#walk-through-a-purchase)
 
@@ -113,7 +113,7 @@ The defaults work without an environment file or an OpenAI key. To change the lo
 
 If a broadcast response is lost, reopen the same order and check confirmation. MIRA journals the signed bytes before sending. **Resend signed transaction** submits those same bytes with the same hash.
 
-The walkthrough covers the factory inspection problem, the model evaluation, and a simulated TAURUS approval and settlement. [Download the 2:30 walkthrough](docs/media/MIRA-Tachi-Walkthrough-720p-Simran.mp4)
+The walkthrough covers the factory inspection problem, the model evaluation, and a simulated TAURUS approval and settlement. [Download the 2:30 walkthrough](docs/media/MIRA-Tachi-Walkthrough-720p-Amelia.mp4)
 
 ## Development and verification
 
